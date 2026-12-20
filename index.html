@@ -96,7 +96,6 @@
   const statusEl = document.getElementById("status");
   const tbody = document.getElementById("tbody");
 
-  // Saisons von aktuell nach älter (wie in buli_app.py: 2026 … 2015)
   for (let s = 2026; s >= 2015; s--) {
     const opt = document.createElement("option");
     opt.value = String(s);
@@ -129,12 +128,9 @@
       return;
     }
 
-    // Punkte als Zahl normalisieren und selbst absteigend sortieren,
-    // damit die Gruppierung nicht von der API-Reihenfolge abhängt
     data = data.map(t => ({ ...t, points: Number(t.points) || 0 }));
     data.sort((a, b) => b.points - a.points);
 
-    // Teams nach Punktzahl gruppieren
     const groups = [];
     for (const team of data) {
       const points = team.points;
@@ -160,7 +156,6 @@
         }
       }
 
-      // Punktgleiche Vereine in einer Zeile, durch " | " getrennt
       const cells = group.teams.map(team => {
         const games = team.matches ?? ((team.won ?? 0) + (team.draw ?? 0) + (team.lost ?? 0));
         return escapeHtml(team.teamName ?? "?") + " (" + games + " Spiele)";
