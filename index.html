@@ -1,1 +1,193 @@
-Hello.
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tabelle</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+    margin: 0;
+    padding: 16px;
+  }
+  h1 { font-size: 1.3em; margin: 0 0 12px; }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .controls label { font-weight: 600; }
+  select {
+    font: inherit;
+    padding: 6px 10px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    background: #fff;
+  }
+  #status {
+    min-height: 1.4em;
+    margin: 4px 0 10px;
+    font-size: 0.95em;
+    color: #555;
+  }
+  #status.error { color: #c62828; font-weight: 600; }
+  table {
+    border-collapse: collapse;
+  }
+  th, td {
+    padding: 6px 10px;
+    border-bottom: 1px solid #eee;
+    white-space: nowrap;
+  }
+  th {
+    position: sticky;
+    top: 0;
+    background: #fafafa;
+    border-bottom: 2px solid #ccc;
+    text-align: left;
+  }
+  td { text-align: center; }
+  td.team { text-align: left; }
+  tr.gap { height: 1.8em; }
+  tr.gap td { padding: 0; border-bottom: none; border-bottom: 1px solid #eee;}
+</style>
+</head>
+<body>
+
+<h1>Tabelle</h1>
+
+<div class="controls">
+  <label for="league">Liga:</label>
+  <select id="league">
+    <option value="bl1" selected>1. Bundesliga</option>
+    <option value="bl2">2. Bundesliga</option>
+    <option value="bl3">3. Liga</option>
+  </select>
+
+  <label for="season">Saison:</label>
+  <select id="season"></select>
+
+</div>
+
+<div id="status">Lade …</div>
+
+<table>
+    <thead>
+      <tr>
+        <th>Punkte</th>
+        <th>Verein</th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+
+<script>
+(function () {
+  "use strict";
+
+  const LEAGUE_NAMES = { bl1: "1. Bundesliga", bl2: "2. Bundesliga", bl3: "3. Liga" };
+  const API_URL = "https://api.openligadb.de/getbltable/{league}/{season}";
+
+  const leagueSel = document.getElementById("league");
+  const seasonSel = document.getElementById("season");
+  const statusEl = document.getElementById("status");
+  const tbody = document.getElementById("tbody");
+
+  // Saisons von aktuell nach älter (wie in buli_app.py: 2026 … 2015)
+  for (let s = 2026; s >= 2015; s--) {
+    const opt = document.createElement("option");
+    opt.value = String(s);
+    opt.textContent = String(s) + "/" + String(s + 1);
+    seasonSel.appendChild(opt);
+  }
+
+  leagueSel.addEventListener("change", loadTable);
+  seasonSel.addEventListener("change", loadTable);
+
+  function leagueName() {
+    return LEAGUE_NAMES[leagueSel.value] || leagueSel.value;
+  }
+
+  async function loadTable() {
+    const league = leagueSel.value;
+    const season = seasonSel.value;
+    statusEl.textContent = "Lade Tabelle …";
+    statusEl.classList.remove("error");
+
+    let data;
+    try {
+      const url = API_URL.replace("{league}", league).replace("{season}", season);
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error("HTTP-Fehler " + resp.status + ": " + resp.statusText);
+      data = await resp.json();
+    } catch (e) {
+      statusEl.textContent = "Fehler beim Laden: " + e.message;
+      statusEl.classList.add("error");
+      return;
+    }
+
+    // Punkte als Zahl normalisieren und selbst absteigend sortieren,
+    // damit die Gruppierung nicht von der API-Reihenfolge abhängt
+    data = data.map(t => ({ ...t, points: Number(t.points) || 0 }));
+    data.sort((a, b) => b.points - a.points);
+
+    // Teams nach Punktzahl gruppieren
+    const groups = [];
+    for (const team of data) {
+      const points = team.points;
+      if (groups.length && groups[groups.length - 1].points === points) {
+        groups[groups.length - 1].teams.push(team);
+      } else {
+        groups.push({ points, teams: [team] });
+      }
+    }
+
+    tbody.textContent = "";
+    let prevPoints = null;
+    groups.forEach((group, idx) => {
+      if (prevPoints !== null) {
+        for (let i = 0; i < prevPoints - group.points - 1; i++) {
+          const tr = document.createElement("tr");
+          tr.className = "gap";
+          const td = document.createElement("td");
+          td.textContent = prevPoints - 1 - i;
+          tr.appendChild(td);
+          tr.appendChild(document.createElement("td"));
+          tbody.appendChild(tr);
+        }
+      }
+
+      // Punktgleiche Vereine in einer Zeile, durch " | " getrennt
+      const cells = group.teams.map(team => {
+        const games = team.matches ?? ((team.won ?? 0) + (team.draw ?? 0) + (team.lost ?? 0));
+        return escapeHtml(team.teamName ?? "?") + " (" + games + " Spiele)";
+      });
+
+      const tr = document.createElement("tr");
+      tr.innerHTML =
+        "<td>" + group.points + "</td>" +
+        '<td class="team">' + cells.join(" | ") + "</td>";
+      tbody.appendChild(tr);
+      prevPoints = group.points;
+    });
+
+    statusEl.textContent =
+      leagueName() + " – Saison " + season + "/" + (Number(season) + 1);
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+
+  loadTable();
+})();
+</script>
+
+</body>
+</html>
