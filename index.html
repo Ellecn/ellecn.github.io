@@ -5,11 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tabelle</title>
 <style>
-  * { box-sizing: border-box; }
   body {
     font-family: system-ui, "Segoe UI", Roboto, sans-serif;
-    margin: 0;
-    padding: 16px;
   }
   h1 { font-size: 1.3em; margin: 0 0 12px; }
   .controls {
@@ -19,7 +16,6 @@
     align-items: center;
     margin-bottom: 8px;
   }
-  .controls label { font-weight: 600; }
   select {
     font: inherit;
     padding: 6px 10px;
@@ -33,12 +29,12 @@
     font-size: 0.95em;
     color: #555;
   }
-  #status.error { color: #c62828; font-weight: 600; }
+  #status.error { color: #c62828; }
   table {
     border-collapse: collapse;
   }
   th, td {
-    padding: 6px 10px;
+    padding: 4px 10px;
     border-bottom: 1px solid #eee;
     white-space: nowrap;
   }
@@ -51,8 +47,7 @@
   }
   td { text-align: center; }
   td.team { text-align: left; }
-  tr.gap { height: 1.8em; }
-  tr.gap td { padding: 0; border-bottom: none; border-bottom: 1px solid #eee;}
+  tr.gap td { border-bottom: 1px solid #eee;}
 </style>
 </head>
 <body>
@@ -70,9 +65,9 @@
   <label for="season">Saison:</label>
   <select id="season"></select>
 
-</div>
+  <div id="status">Lade ...</div>
 
-<div id="status">Lade …</div>
+</div>
 
 <table>
     <thead>
@@ -169,8 +164,7 @@
       prevPoints = group.points;
     });
 
-    statusEl.textContent =
-      leagueName() + " – Saison " + season + "/" + (Number(season) + 1);
+    statusEl.textContent = ""
   }
 
   function escapeHtml(str) {
